@@ -4,6 +4,35 @@
   
     
     <entry>
+      <title>建站优化访问速度</title>
+      <link href="/posts/4721/"/>
+      <url>/posts/4721/</url>
+      
+        <content type="html"><![CDATA[<p>网站访问速度优化笔记，适用于 Linux + Nginx 服务器。</p><span id="more"></span><h2 id="开启-Gzip-压缩"><a href="#开启-Gzip-压缩" class="headerlink" title="开启 Gzip 压缩"></a>开启 Gzip 压缩</h2><p>在 <code>/etc/nginx/nginx.conf</code> 的 <code>http</code> 块中添加：</p><figure class="highlight nginx"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="attribute">gzip</span> <span class="literal">on</span>;</span><br><span class="line"><span class="attribute">gzip_vary</span> <span class="literal">on</span>;</span><br><span class="line"><span class="attribute">gzip_min_length</span> <span class="number">1024</span>;</span><br><span class="line"><span class="attribute">gzip_comp_level</span> <span class="number">5</span>;</span><br><span class="line"><span class="attribute">gzip_types</span> text/plain text/css text/javascript application/javascript</span><br><span class="line">           application/json application/xml image/svg+xml;</span><br></pre></td></tr></table></figure><ul><li><code>text/html</code> 默认压缩，不用写进 <code>gzip_types</code>。</li><li>图片、视频、压缩包本身已压缩，不要加入。</li></ul><p>检查配置并重载：</p><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">sudo nginx -t &amp;&amp; sudo nginx -s reload</span><br></pre></td></tr></table></figure><p>验证，响应头出现 <code>Content-Encoding: gzip</code> 即生效：</p><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -sS -H <span class="string">&#x27;Accept-Encoding: gzip&#x27;</span> -D - -o /dev/null https://example.com/</span><br></pre></td></tr></table></figure><h2 id="开启-BBR-加速"><a href="#开启-BBR-加速" class="headerlink" title="开启 BBR 加速"></a>开启 BBR 加速</h2><p>要求内核 4.9 及以上。</p><p>查看内核版本和当前算法：</p><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">uname</span> -r</span><br><span class="line">sysctl net.ipv4.tcp_congestion_control</span><br><span class="line">sysctl net.ipv4.tcp_available_congestion_control</span><br></pre></td></tr></table></figure><p>写入配置并生效：</p><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cat</span> &lt;&lt;<span class="string">&#x27;EOF&#x27;</span> | sudo <span class="built_in">tee</span> /etc/sysctl.d/90-bbr.conf</span><br><span class="line">net.core.default_qdisc = fq</span><br><span class="line">net.ipv4.tcp_congestion_control = bbr</span><br><span class="line">EOF</span><br><span class="line">sudo sysctl --system</span><br></pre></td></tr></table></figure><p>验证，输出 <code>bbr</code> 即生效：</p><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">sysctl net.ipv4.tcp_congestion_control</span><br></pre></td></tr></table></figure><h2 id="开启-Brotli-压缩"><a href="#开启-Brotli-压缩" class="headerlink" title="开启 Brotli 压缩"></a>开启 Brotli 压缩</h2><p>需要安装 <code>ngx_brotli</code> 模块，Nginx 官方包默认不带。可以和 Gzip 同时开启，浏览器支持时优先使用 Brotli。</p><figure class="highlight nginx"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="attribute">brotli</span> <span class="literal">on</span>;</span><br><span class="line"><span class="attribute">brotli_comp_level</span> <span class="number">5</span>;</span><br><span class="line"><span class="attribute">brotli_types</span> text/plain text/css text/javascript application/javascript</span><br><span class="line">             application/json application/xml image/svg+xml;</span><br></pre></td></tr></table></figure><p>验证，响应头出现 <code>Content-Encoding: br</code> 即生效：</p><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -sS -H <span class="string">&#x27;Accept-Encoding: br&#x27;</span> -D - -o /dev/null https://example.com/</span><br></pre></td></tr></table></figure><h2 id="开启-HTTP-x2F-2"><a href="#开启-HTTP-x2F-2" class="headerlink" title="开启 HTTP&#x2F;2"></a>开启 HTTP&#x2F;2</h2><p>在 HTTPS 的 <code>server</code> 块中配置：</p><figure class="highlight nginx"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># Nginx 1.25.1 及以上</span></span><br><span class="line"><span class="attribute">listen</span> <span class="number">443</span> ssl;</span><br><span class="line"><span class="attribute">http2</span> <span class="literal">on</span>;</span><br><span class="line"></span><br><span class="line"><span class="comment"># 旧版本</span></span><br><span class="line"><span class="attribute">listen</span> <span class="number">443</span> ssl http2;</span><br></pre></td></tr></table></figure><p>验证：</p><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -sS -o /dev/null -w <span class="string">&#x27;%&#123;http_version&#125;\n&#x27;</span> https://example.com/</span><br></pre></td></tr></table></figure><h2 id="设置静态资源缓存"><a href="#设置静态资源缓存" class="headerlink" title="设置静态资源缓存"></a>设置静态资源缓存</h2><figure class="highlight nginx"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">location</span> <span class="regexp">~* \.(css|js|png|jpe?g|gif|webp|avif|svg|ico|woff2?)$</span> &#123;</span><br><span class="line">    <span class="attribute">expires</span> <span class="number">30d</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure><p>资源更新后修改文件名，或在引用地址后加 <code>?v=版本号</code>，否则浏览器会继续使用旧缓存。</p><h2 id="优化图片"><a href="#优化图片" class="headerlink" title="优化图片"></a>优化图片</h2><p>转成 WebP：</p><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">cwebp -q 80 avatar.png -o avatar.webp</span><br></pre></td></tr></table></figure><ul><li>按页面实际显示尺寸导出，不要直接用大图缩小显示。</li><li><code>&lt;img&gt;</code> 写上 <code>width</code> 和 <code>height</code>，避免加载时页面跳动。</li><li>首屏以外的图片加 <code>loading=&quot;lazy&quot;</code>。</li></ul><p>Butterfly 主题开启图片懒加载，修改 <code>_config.butterfly.yml</code>：</p><figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">lazyload:</span></span><br><span class="line">  <span class="attr">enable:</span> <span class="literal">true</span></span><br></pre></td></tr></table></figure><h2 id="延迟加载评论"><a href="#延迟加载评论" class="headerlink" title="延迟加载评论"></a>延迟加载评论</h2><p>Butterfly 主题修改 <code>_config.butterfly.yml</code>，评论区进入可视区域时再加载：</p><figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">comments:</span></span><br><span class="line">  <span class="attr">lazyload:</span> <span class="literal">true</span></span><br></pre></td></tr></table></figure><p>开启后文章顶部的评论数不再显示。</p><h2 id="使用-CDN"><a href="#使用-CDN" class="headerlink" title="使用 CDN"></a>使用 CDN</h2><p>把域名接入 CDN（如 Cloudflare），静态资源由离用户最近的节点返回，回源地址指向服务器或 GitHub Pages。</p><h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ul><li><a href="https://nginx.org/en/docs/http/ngx_http_gzip_module.html">Nginx Gzip 模块</a></li><li><a href="https://github.com/google/ngx_brotli">ngx_brotli</a></li><li><a href="https://github.com/google/bbr">Google BBR</a></li></ul>]]></content>
+      
+      
+      <categories>
+          
+          <category> 网站优化 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> Nginx </tag>
+            
+            <tag> Gzip </tag>
+            
+            <tag> BBR </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
       <title>【Golang入门】使用net基础库实现的多人文本聊天</title>
       <link href="/posts/9027/"/>
       <url>/posts/9027/</url>
@@ -1243,9 +1272,9 @@
       
         <tags>
             
-            <tag> 漏洞学习 </tag>
-            
             <tag> XSS </tag>
+            
+            <tag> 漏洞学习 </tag>
             
         </tags>
       
@@ -1270,9 +1299,9 @@
       
         <tags>
             
-            <tag> 漏洞学习 </tag>
-            
             <tag> XSS </tag>
+            
+            <tag> 漏洞学习 </tag>
             
         </tags>
       
